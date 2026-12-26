@@ -1,0 +1,801 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>말 따라하는 앵무새</title>
+<style>
+  :root {
+    --bg: #f3f8f4;
+    --card: #ffffff;
+    --text: #1b2820;
+    --muted: #5a6d61;
+    --accent: #18a957;
+    --accent-dark: #118242;
+    --danger: #e04747;
+    --warn: #f59e0b;
+    --border: #d9e5dc;
+    --shadow: 0 10px 28px rgba(24, 48, 32, 0.08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #101914;
+      --card: #18251d;
+      --text: #ecf5ee;
+      --muted: #9eb3a5;
+      --accent: #22c56b;
+      --accent-dark: #19a055;
+      --border: #2a3e31;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", sans-serif;
+    min-height: 100dvh;
+  }
+  body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: max(18px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+  }
+  .wrap {
+    width: 100%;
+    max-width: 440px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  header {
+    text-align: center;
+    padding-top: 4px;
+  }
+  header h1 {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  header p {
+    margin: 4px 0 0;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .notice {
+    display: none;
+    background: rgba(245, 158, 11, 0.14);
+    border: 1px solid rgba(245, 158, 11, 0.45);
+    color: var(--text);
+    border-radius: 14px;
+    padding: 11px 13px;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .notice.show { display: block; }
+  .stage {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 26px;
+    box-shadow: var(--shadow);
+    padding: 22px 16px 18px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    position: relative;
+    overflow: hidden;
+  }
+  .status-pill {
+    font-size: 13px;
+    font-weight: 700;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: rgba(24, 169, 87, 0.12);
+    color: var(--accent-dark);
+    transition: all 0.2s ease;
+  }
+  .status-pill.listening {
+    background: rgba(224, 71, 71, 0.14);
+    color: var(--danger);
+  }
+  .status-pill.speaking {
+    background: rgba(245, 158, 11, 0.18);
+    color: #b45309;
+  }
+  @media (prefers-color-scheme: dark) {
+    .status-pill { color: #5ce697; }
+    .status-pill.speaking { color: #fbbf24; }
+  }
+  .parrot-box {
+    width: 210px;
+    height: 210px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #parrotSvg {
+    width: 100%;
+    height: 100%;
+    transform-origin: 50% 85%;
+    transition: transform 0.12s ease-out;
+  }
+  .meter-wrap {
+    width: 78%;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--border);
+    overflow: hidden;
+  }
+  .meter-bar {
+    height: 100%;
+    width: 0%;
+    border-radius: 999px;
+    background: var(--accent);
+    transition: width 0.05s linear;
+  }
+  .meter-bar.listening { background: var(--danger); }
+  .meter-bar.speaking { background: var(--warn); }
+  .main-btn {
+    width: 100%;
+    min-height: 56px;
+    border: none;
+    border-radius: 18px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 17px;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 6px 18px rgba(24, 169, 87, 0.28);
+    transition: transform 0.08s ease, background 0.15s ease;
+  }
+  .main-btn:active { transform: scale(0.98); }
+  .main-btn.active {
+    background: var(--danger);
+    box-shadow: 0 6px 18px rgba(224, 71, 71, 0.28);
+  }
+  .main-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 14px;
+  }
+  .row label { font-weight: 700; color: var(--text); }
+  .row .val { font-variant-numeric: tabular-nums; color: var(--muted); font-weight: 700; min-width: 48px; text-align: right; }
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+  }
+  .seg {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .seg button, .mode-seg button {
+    min-height: 40px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .seg button.selected, .mode-seg button.selected {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .mode-seg {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .sub-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .ghost-btn {
+    min-height: 44px;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .ghost-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .error-box {
+    display: none;
+    color: var(--danger);
+    font-size: 13px;
+    line-height: 1.45;
+    text-align: center;
+    background: rgba(224, 71, 71, 0.08);
+    border-radius: 12px;
+    padding: 9px 12px;
+  }
+  .error-box.show { display: block; }
+  .hint {
+    text-align: center;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>말 따라하는 앵무새</h1>
+    <p>말하면 앵무새 목소리로 바로 따라 합니다</p>
+  </header>
+
+  <div id="httpsNotice" class="notice">
+    현재 주소는 HTTPS가 아니어서 브라우저가 마이크를 차단할 수 있습니다. 시놀로지 DS418(`https://...`)이나 GitHub Pages 같은 HTTPS 주소에 올려 사파리로 열어 주세요. (아래 <b>음성 파일 불러오기</b>는 지금 바로 테스트할 수 있습니다.)
+  </div>
+
+  <div class="stage">
+    <div id="statusPill" class="status-pill">대기 중</div>
+
+    <div class="parrot-box">
+      <svg id="parrotSvg" viewBox="0 0 220 220" aria-label="앵무새 캐릭터">
+        <!-- Branch -->
+        <rect x="26" y="182" width="168" height="14" rx="7" fill="#7c5333" />
+        <ellipse cx="176" cy="180" rx="14" ry="7" transform="rotate(-22 176 180)" fill="#2fa85a" />
+
+        <!-- Tail -->
+        <path d="M88 156 L72 206 L96 188 L108 160 Z" fill="#138547" />
+        <path d="M98 158 L96 208 L114 186 L118 158 Z" fill="#23b35e" />
+
+        <!-- Body -->
+        <ellipse cx="110" cy="128" rx="48" ry="56" fill="#22c063" />
+        <ellipse cx="110" cy="140" rx="33" ry="38" fill="#8df0a8" />
+
+        <!-- Wings -->
+        <path id="leftWing" d="M65 112 C42 128, 44 162, 74 168 C78 150, 77 128, 65 112 Z" fill="#12994c" />
+        <path id="rightWing" d="M155 112 C178 128, 176 162, 146 168 C142 150, 143 128, 155 112 Z" fill="#12994c" />
+
+        <!-- Feet -->
+        <path d="M94 179 L90 190 M98 179 L98 190 M102 179 L106 190" stroke="#e89b2d" stroke-width="4" stroke-linecap="round" />
+        <path d="M118 179 L114 190 M122 179 L122 190 M126 179 L130 190" stroke="#e89b2d" stroke-width="4" stroke-linecap="round" />
+
+        <!-- Head Crest -->
+        <path d="M100 50 C92 28, 108 18, 114 42" fill="none" stroke="#ff5e57" stroke-width="9" stroke-linecap="round" />
+        <path d="M112 46 C112 24, 130 22, 126 48" fill="none" stroke="#ffbe0b" stroke-width="8" stroke-linecap="round" />
+
+        <!-- Head -->
+        <circle cx="110" cy="80" r="39" fill="#22c063" />
+
+        <!-- Cheek patches -->
+        <ellipse cx="88" cy="86" rx="14" ry="12" fill="#e9fff0" />
+        <ellipse cx="132" cy="86" rx="14" ry="12" fill="#e9fff0" />
+        <circle cx="77" cy="96" r="6" fill="#ff9f9b" opacity="0.55" />
+        <circle cx="143" cy="96" r="6" fill="#ff9f9b" opacity="0.55" />
+
+        <!-- Eyes -->
+        <g id="eyesOpen">
+          <circle cx="91" cy="76" r="7.5" fill="#18221b" />
+          <circle cx="129" cy="76" r="7.5" fill="#18221b" />
+          <circle cx="93.5" cy="73.5" r="2.6" fill="#fff" />
+          <circle cx="131.5" cy="73.5" r="2.6" fill="#fff" />
+        </g>
+        <g id="eyesClosed" style="display:none;">
+          <path d="M83 76 Q91 82 99 76" fill="none" stroke="#18221b" stroke-width="3.5" stroke-linecap="round" />
+          <path d="M121 76 Q129 82 137 76" fill="none" stroke="#18221b" stroke-width="3.5" stroke-linecap="round" />
+        </g>
+
+        <!-- Beak (upper & lower animated) -->
+        <g id="beakMouth">
+          <ellipse id="mouthInside" cx="110" cy="97" rx="11" ry="2" fill="#7a1e24" />
+        </g>
+        <path id="beakUpper" d="M96 90 Q110 78 124 90 Q116 101 110 105 Q104 101 96 90 Z" fill="#ff9f1c" stroke="#c96f00" stroke-width="1.5" />
+        <path id="beakLower" d="M100 96 Q110 107 120 96 Q110 100 100 96 Z" fill="#e5830d" stroke="#b96400" stroke-width="1.2" />
+      </svg>
+    </div>
+
+    <div class="meter-wrap" aria-hidden="true">
+      <div id="meterBar" class="meter-bar"></div>
+    </div>
+
+    <div id="errorBox" class="error-box"></div>
+
+    <button id="mainBtn" class="main-btn">마이크 켜고 말하기</button>
+  </div>
+
+  <div class="panel">
+    <div class="row">
+      <label>작동 방식</label>
+    </div>
+    <div class="mode-seg">
+      <button id="modeManual" class="selected" type="button">누르고 시작 / 종료</button>
+      <button id="modeAuto" type="button">자동 감지 (말 멈추면 따라함)</button>
+    </div>
+
+    <div>
+      <div class="row">
+        <label for="pitchRange">목소리 높이·속도</label>
+        <span id="pitchVal" class="val">1.45×</span>
+      </div>
+      <input id="pitchRange" type="range" min="1.10" max="2.00" step="0.05" value="1.45" />
+    </div>
+
+    <div>
+      <div class="row" style="margin-bottom:8px;">
+        <label>반복 횟수</label>
+      </div>
+      <div class="seg" id="repeatSeg">
+        <button data-val="1" class="selected" type="button">1번</button>
+        <button data-val="2" type="button">2번</button>
+        <button data-val="3" type="button">3번</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="sub-actions">
+    <button id="replayBtn" class="ghost-btn" type="button" disabled>방금 말 다시 듣기</button>
+    <label class="ghost-btn" for="fileInput" style="cursor:pointer;">음성 파일 불러오기</label>
+    <input id="fileInput" type="file" accept="audio/*" style="display:none;" />
+  </div>
+
+  <div class="hint">
+    iPhone 사파리에서는 무음 스위치가 켜져 있으면 소리가 작거나 안 날 수 있습니다.<br />
+    녹음된 음성은 기기 안에서만 처리되며 외부 서버로 전송되지 않습니다.
+  </div>
+</div>
+
+<script>
+(() => {
+  const statusPill = document.getElementById('statusPill');
+  const mainBtn = document.getElementById('mainBtn');
+  const replayBtn = document.getElementById('replayBtn');
+  const fileInput = document.getElementById('fileInput');
+  const meterBar = document.getElementById('meterBar');
+  const errorBox = document.getElementById('errorBox');
+  const httpsNotice = document.getElementById('httpsNotice');
+  const pitchRange = document.getElementById('pitchRange');
+  const pitchVal = document.getElementById('pitchVal');
+  const modeManualBtn = document.getElementById('modeManual');
+  const modeAutoBtn = document.getElementById('modeAuto');
+  const repeatBtns = Array.from(document.querySelectorAll('#repeatSeg button'));
+
+  const parrotSvg = document.getElementById('parrotSvg');
+  const beakLower = document.getElementById('beakLower');
+  const mouthInside = document.getElementById('mouthInside');
+  const eyesOpen = document.getElementById('eyesOpen');
+  const eyesClosed = document.getElementById('eyesClosed');
+
+  let audioCtx = null;
+  let mediaStream = null;
+  let mediaRecorder = null;
+  let recordedChunks = [];
+  let lastAudioBuffer = null;
+  let mode = 'manual'; // 'manual' | 'auto'
+  let repeatCount = 1;
+  let state = 'idle'; // 'idle' | 'listening' | 'recording' | 'speaking'
+  let autoLoopActive = false;
+  let rafId = null;
+  let currentSource = null;
+  let analyser = null;
+  let vadStartAt = 0;
+  let lastLoudAt = 0;
+  let speechDetected = false;
+
+  const isLocalSecure = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+  if (!isLocalSecure || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    httpsNotice.classList.add('show');
+  }
+
+  function ensureAudioCtx() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+    }
+    if (audioCtx.state === 'suspended') {
+      return audioCtx.resume();
+    }
+    return Promise.resolve();
+  }
+
+  function showError(msg) {
+    if (!msg) {
+      errorBox.textContent = '';
+      errorBox.classList.remove('show');
+      return;
+    }
+    errorBox.textContent = msg;
+    errorBox.classList.add('show');
+  }
+
+  function setStatus(newState, label) {
+    state = newState;
+    statusPill.textContent = label;
+    statusPill.className = 'status-pill';
+    meterBar.className = 'meter-bar';
+    if (newState === 'listening' || newState === 'recording') {
+      statusPill.classList.add('listening');
+      meterBar.classList.add('listening');
+    } else if (newState === 'speaking') {
+      statusPill.classList.add('speaking');
+      meterBar.classList.add('speaking');
+    }
+  }
+
+  function animateParrot(level, modeKind) {
+    const clamped = Math.max(0, Math.min(1, level));
+    meterBar.style.width = Math.round(clamped * 100) + '%';
+
+    if (modeKind === 'speaking') {
+      const openPx = 1 + clamped * 14;
+      beakLower.setAttribute('transform', `translate(0, ${openPx.toFixed(1)})`);
+      mouthInside.setAttribute('ry', (2 + clamped * 9).toFixed(1));
+      const tilt = Math.sin(performance.now() / 80) * (2 + clamped * 5);
+      const bob = Math.sin(performance.now() / 65) * (clamped * 3);
+      parrotSvg.style.transform = `translateY(${-Math.abs(bob).toFixed(1)}px) rotate(${tilt.toFixed(1)}deg)`;
+    } else if (modeKind === 'listening' || modeKind === 'recording') {
+      beakLower.setAttribute('transform', 'translate(0, 0)');
+      mouthInside.setAttribute('ry', '2');
+      const tilt = -6 - clamped * 6;
+      parrotSvg.style.transform = `rotate(${tilt.toFixed(1)}deg)`;
+    } else {
+      beakLower.setAttribute('transform', 'translate(0, 0)');
+      mouthInside.setAttribute('ry', '2');
+      parrotSvg.style.transform = 'rotate(0deg)';
+      meterBar.style.width = '0%';
+    }
+  }
+
+  // Periodic natural blink
+  setInterval(() => {
+    eyesOpen.style.display = 'none';
+    eyesClosed.style.display = 'inline';
+    setTimeout(() => {
+      eyesOpen.style.display = 'inline';
+      eyesClosed.style.display = 'none';
+    }, 150);
+  }, 3600);
+
+  function pickMimeType() {
+    if (!window.MediaRecorder) return '';
+    const candidates = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg'];
+    for (const t of candidates) {
+      if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) return t;
+    }
+    return '';
+  }
+
+  function stopMicStream() {
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    if (mediaStream) {
+      mediaStream.getTracks().forEach(t => t.stop());
+      mediaStream = null;
+    }
+    analyser = null;
+  }
+
+  async function startRecordingSession() {
+    showError('');
+    try {
+      await ensureAudioCtx();
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        throw new Error('이 브라우저 환경에서는 마이크 API를 사용할 수 없습니다.');
+      }
+      mediaStream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true
+        }
+      });
+    } catch (err) {
+      showError('마이크를 열 수 없습니다: ' + (err && err.message ? err.message : err) + ' (HTTPS 주소 여부와 사파리 마이크 권한을 확인해 주세요.)');
+      autoLoopActive = false;
+      updateButton();
+      setStatus('idle', '대기 중');
+      return;
+    }
+
+    const src = audioCtx.createMediaStreamSource(mediaStream);
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 1024;
+    src.connect(analyser);
+
+    const mime = pickMimeType();
+    try {
+      mediaRecorder = mime ? new MediaRecorder(mediaStream, { mimeType: mime }) : new MediaRecorder(mediaStream);
+    } catch (_) {
+      mediaRecorder = new MediaRecorder(mediaStream);
+    }
+    recordedChunks = [];
+    mediaRecorder.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) recordedChunks.push(e.data);
+    };
+    mediaRecorder.onstop = async () => {
+      const chunks = recordedChunks.slice();
+      recordedChunks = [];
+      stopMicStream();
+      if (chunks.length === 0) {
+        if (autoLoopActive) {
+          startRecordingSession();
+        } else {
+          setStatus('idle', '대기 중');
+          animateParrot(0, 'idle');
+          updateButton();
+        }
+        return;
+      }
+      const blob = new Blob(chunks, { type: mime || chunks[0].type || 'audio/mp4' });
+      try {
+        const arr = await blob.arrayBuffer();
+        lastAudioBuffer = await audioCtx.decodeAudioData(arr);
+        replayBtn.disabled = false;
+        await playBuffer(lastAudioBuffer, repeatCount);
+      } catch (err) {
+        showError('녹음 음성을 변환하지 못했습니다: ' + (err && err.message ? err.message : err));
+        setStatus('idle', '대기 중');
+        animateParrot(0, 'idle');
+      }
+      if (autoLoopActive) {
+        startRecordingSession();
+      } else {
+        updateButton();
+      }
+    };
+
+    mediaRecorder.start();
+    vadStartAt = performance.now();
+    lastLoudAt = 0;
+    speechDetected = false;
+    setStatus(mode === 'auto' ? 'listening' : 'recording', mode === 'auto' ? '듣는 중… (말씀해 주세요)' : '녹음 중… 다시 누르면 따라합니다');
+    updateButton();
+
+    const dataArr = new Uint8Array(analyser.frequencyBinCount);
+    const loop = () => {
+      if (!analyser) return;
+      analyser.getByteTimeDomainData(dataArr);
+      let sum = 0;
+      for (let i = 0; i < dataArr.length; i++) {
+        const v = (dataArr[i] - 128) / 128;
+        sum += v * v;
+      }
+      const rms = Math.sqrt(sum / dataArr.length);
+      const level = Math.min(1, rms * 5.2);
+      animateParrot(level, state);
+
+      if (mode === 'auto' && autoLoopActive) {
+        const now = performance.now();
+        if (rms > 0.032) {
+          speechDetected = true;
+          lastLoudAt = now;
+          setStatus('recording', '말씀 듣는 중…');
+        }
+        if (speechDetected && now - lastLoudAt > 950) {
+          stopRecordingForPlayback();
+          return;
+        }
+        // Prevent infinite silent buffer > 12s
+        if (!speechDetected && now - vadStartAt > 12000) {
+          stopRecordingForPlayback(true);
+          return;
+        }
+        // Max single utterance 12s
+        if (speechDetected && now - vadStartAt > 12000) {
+          stopRecordingForPlayback();
+          return;
+        }
+      }
+
+      rafId = requestAnimationFrame(loop);
+    };
+    rafId = requestAnimationFrame(loop);
+  }
+
+  function stopRecordingForPlayback(discard = false) {
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    if (discard) {
+      recordedChunks = [];
+    }
+    if (mediaRecorder && mediaRecorder.state === 'recording') {
+      mediaRecorder.stop();
+    } else {
+      stopMicStream();
+    }
+  }
+
+  async function playBuffer(buffer, times = 1) {
+    if (!buffer) return;
+    await ensureAudioCtx();
+    const rate = parseFloat(pitchRange.value) || 1.45;
+    setStatus('speaking', '따라 하는 중!');
+
+    const playAn = audioCtx.createAnalyser();
+    playAn.fftSize = 512;
+    const dataArr = new Uint8Array(playAn.frequencyBinCount);
+
+    for (let i = 0; i < times; i++) {
+      if (state !== 'speaking') break;
+      await new Promise((resolve) => {
+        const source = audioCtx.createBufferSource();
+        source.buffer = buffer;
+        source.playbackRate.value = rate;
+        source.connect(playAn);
+        playAn.connect(audioCtx.destination);
+        currentSource = source;
+
+        let localRaf = null;
+        const anim = () => {
+          if (currentSource !== source) return;
+          playAn.getByteTimeDomainData(dataArr);
+          let sum = 0;
+          for (let j = 0; j < dataArr.length; j++) {
+            const v = (dataArr[j] - 128) / 128;
+            sum += v * v;
+          }
+          const level = Math.min(1, Math.sqrt(sum / dataArr.length) * 4.5);
+          animateParrot(level, 'speaking');
+          localRaf = requestAnimationFrame(anim);
+        };
+        source.onended = () => {
+          if (localRaf) cancelAnimationFrame(localRaf);
+          currentSource = null;
+          resolve();
+        };
+        source.start(0);
+        anim();
+      });
+      if (i < times - 1 && state === 'speaking') {
+        await new Promise(r => setTimeout(r, 180));
+      }
+    }
+
+    if (!autoLoopActive) {
+      setStatus('idle', '대기 중');
+      animateParrot(0, 'idle');
+      updateButton();
+    }
+  }
+
+  function stopEverything() {
+    autoLoopActive = false;
+    if (currentSource) {
+      try { currentSource.stop(); } catch (_) {}
+      currentSource = null;
+    }
+    if (mediaRecorder && mediaRecorder.state === 'recording') {
+      recordedChunks = [];
+      mediaRecorder.onstop = () => {
+        stopMicStream();
+        setStatus('idle', '대기 중');
+        animateParrot(0, 'idle');
+        updateButton();
+      };
+      mediaRecorder.stop();
+    } else {
+      stopMicStream();
+      setStatus('idle', '대기 중');
+      animateParrot(0, 'idle');
+      updateButton();
+    }
+  }
+
+  function updateButton() {
+    if (state === 'speaking' && !autoLoopActive) {
+      mainBtn.textContent = '재생 멈추기';
+      mainBtn.classList.add('active');
+    } else if (autoLoopActive) {
+      mainBtn.textContent = '자동 감지 끄기';
+      mainBtn.classList.add('active');
+    } else if (state === 'recording') {
+      mainBtn.textContent = '말 끝! 따라 하게 하기';
+      mainBtn.classList.add('active');
+    } else {
+      mainBtn.textContent = mode === 'auto' ? '자동 감지 시작하기' : '마이크 켜고 말하기';
+      mainBtn.classList.remove('active');
+    }
+  }
+
+  mainBtn.addEventListener('click', () => {
+    if (mode === 'auto') {
+      if (autoLoopActive || state === 'listening' || state === 'recording' || state === 'speaking') {
+        stopEverything();
+      } else {
+        autoLoopActive = true;
+        startRecordingSession();
+      }
+    } else {
+      if (state === 'idle') {
+        startRecordingSession();
+      } else if (state === 'recording') {
+        stopRecordingForPlayback();
+      } else {
+        stopEverything();
+      }
+    }
+  });
+
+  replayBtn.addEventListener('click', () => {
+    if (!lastAudioBuffer) return;
+    if (state === 'recording' || autoLoopActive) stopEverything();
+    playBuffer(lastAudioBuffer, repeatCount);
+  });
+
+  fileInput.addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    showError('');
+    try {
+      stopEverything();
+      await ensureAudioCtx();
+      const arr = await file.arrayBuffer();
+      lastAudioBuffer = await audioCtx.decodeAudioData(arr);
+      replayBtn.disabled = false;
+      await playBuffer(lastAudioBuffer, repeatCount);
+    } catch (err) {
+      showError('음성 파일을 읽지 못했습니다: ' + (err && err.message ? err.message : err));
+      setStatus('idle', '대기 중');
+      animateParrot(0, 'idle');
+      updateButton();
+    } finally {
+      fileInput.value = '';
+    }
+  });
+
+  pitchRange.addEventListener('input', () => {
+    pitchVal.textContent = parseFloat(pitchRange.value).toFixed(2) + '×';
+  });
+
+  modeManualBtn.addEventListener('click', () => {
+    if (state !== 'idle') stopEverything();
+    mode = 'manual';
+    modeManualBtn.classList.add('selected');
+    modeAutoBtn.classList.remove('selected');
+    updateButton();
+  });
+
+  modeAutoBtn.addEventListener('click', () => {
+    if (state !== 'idle') stopEverything();
+    mode = 'auto';
+    modeAutoBtn.classList.add('selected');
+    modeManualBtn.classList.remove('selected');
+    updateButton();
+  });
+
+  repeatBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      repeatBtns.forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      repeatCount = parseInt(btn.dataset.val, 10) || 1;
+    });
+  });
+
+  updateButton();
+})();
+</script>
+</body>
+</html>
